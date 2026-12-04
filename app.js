@@ -188,15 +188,19 @@ function render(){
   else if(!vis.length){$('lead').textContent=(compF?compF+'の':'')+per+'の明細はありません。スライサーで期間を広げてください。';$('kpis').innerHTML=''}
   else{
     const adj=latest.length===2&&addM(latest[0].m,1)===latest[1].m;
-    const d=latest.length===2?sr(latest[1])-sr(latest[0]):null;
-    const dTxt=d===null?'':`<i class="${d>=0?'up':'dn'}">${adj?'前月比':'前回比'} ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`;
-    $('lead').textContent=(compF?compF+'の':'')+`${per}（${nMon}か月）の`+(benP?`実質総支給は ${man(payP+benP)}円、`:'')+`${NL}は合計 ${man(netP)}円、月平均は ${man(avg)}円（賞与込み）です。`+(benP?`このうち ${man(benP)}円は社宅の会社負担分です。`:'')+`総支給のうち ${payP?Math.round(dedP/payP*100):0}% が税と社会保険で引かれています。`;
-    const lt=latest[latest.length-1];
-    $('kpis').innerHTML=[
-      /* 1段目：支給の側　2段目：手取りの側 */
-      [yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(avgG),GL+' 月平均（賞与込み）',''],
-      [lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(netP),'期間の'+NL+'合計',''],[yen(avg),NL+' 月平均（賞与込み）','']]
-      .map(([b,s,i])=>`<div class="kpi"><b class="num">${b}</b><span>${s}</span> ${i}</div>`).join('');
+    const diff=f=>{if(latest.length!==2)return '';const d=f(latest[1])-f(latest[0]);return `<i class="${d>=0?'up':'dn'}">${adj?'前月比':'前回比'} ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`};
+    /* 手取り（会社負担を除く）：明細どおりの手取り */
+    const netPl=vis.reduce((s,x)=>s+x.net,0),avgPl=vis.length?netPl/vis.length:0;
+    $('lead').textContent=(compF?compF+'の':'')+`${per}（${nMon}か月）の`+(benP
+      ?`実質総支給は ${man(payP+benP)}円、実質手取りは合計 ${man(netP)}円（手取り ${man(netPl)}円＋社宅の会社負担 ${man(benP)}円）、月平均は ${man(avg)}円（賞与込み）です。`
+      :`手取りは合計 ${man(netP)}円、月平均は ${man(avg)}円（賞与込み）です。`)+`総支給のうち ${payP?Math.round(dedP/payP*100):0}% が税と社会保険で引かれています。`;
+    const lt=latest[latest.length-1],ml=lt?esc(mLabel(lt.m)):'最新月';
+    /* 1段目：支給　2段目：手取り（会社負担を除く）　3段目：実質手取り。会社負担がなければ2段目と3段目は同じなので1段にまとめる */
+    const R=[
+      [[yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(avgG),GL+' 月平均（賞与込み）','']],
+      ...(hasBen?[[[lt?yen(lt.sal):'—',ml+'の手取り',diff(x=>x.sal)],[yen(netPl),'期間の手取り合計',''],[yen(avgPl),'手取り 月平均（賞与込み）','']]]:[]),
+      [[lt?yen(sr(lt)):'—',ml+'の'+NL,diff(sr)],[yen(netP),'期間の'+NL+'合計',''],[yen(avg),NL+' 月平均（賞与込み）','']]];
+    $('kpis').innerHTML=R.map(r=>[...r,...Array(3-r.length).fill(null)].map(k=>k?`<div class="kpi"><b class="num">${k[0]}</b><span>${k[1]}</span> ${k[2]}</div>`:'<div class="kpi blank"></div>').join('')).join('');
   }
   drawState.vis=vis;draw();draw2();otStats(vis);detail(ms.find(x=>x.m===sel));hist();years(ms);
 }
