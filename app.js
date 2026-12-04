@@ -181,8 +181,8 @@ function render(){
   const sal=vis.filter(x=>x.sal>0),latest=sal.slice(-2);
   const payP=vis.reduce((s,x)=>s+x.pay,0),netP=vis.reduce((s,x)=>s+x.real,0),dedP=vis.reduce((s,x)=>s+x.ded,0),benP=vis.reduce((s,x)=>s+x.ben,0);
   const avg=sal.length?sal.reduce((s,x)=>s+sr(x),0)/sal.length:0;
-  /* 給与月の実質総支給（給与の総支給＋社宅の会社負担）の月平均。賞与は含めない */
-  const avgG=sal.length?sal.reduce((s,x)=>s+x.spay+x.ben,0)/sal.length:0,GL=hasBen?'実質総支給':'総支給';
+  /* 実質総支給の月平均（賞与込み）＝期間の実質総支給 ÷ 明細のある月数 */
+  const avgG=vis.length?vis.reduce((s,x)=>s+x.pay+x.ben,0)/vis.length:0,GL=hasBen?'実質総支給':'総支給';
   if(!ms.length){$('lead').textContent=mode==='auth'?'ログインすると、あなたの明細が表示されます。':mode==='loading'?'読み込み中…':'まだ明細がありません。下のフォームから最初の1か月分を入れてください。';$('kpis').innerHTML=''}
   else if(!vis.length){$('lead').textContent=(compF?compF+'の':'')+per+'の明細はありません。スライサーで期間を広げてください。';$('kpis').innerHTML=''}
   else{
@@ -193,7 +193,7 @@ function render(){
     const lt=latest[latest.length-1];
     $('kpis').innerHTML=[
       /* 1段目：支給の側　2段目：手取りの側 */
-      [yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(avgG),'給与の'+GL+' 月平均',''],
+      [yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(avgG),GL+' 月平均（賞与込み）',''],
       [lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(netP),'期間の'+NL+'合計',''],[yen(avg),'給与の'+NL+' 月平均','']]
       .map(([b,s,i])=>`<div class="kpi"><b class="num">${b}</b><span>${s}</span> ${i}</div>`).join('');
   }
