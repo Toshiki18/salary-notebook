@@ -110,7 +110,7 @@ function months(){const by={};view().forEach(r=>{if(!validMonth(r.month))return;
   if(r.kind==='bonus')m.bon+=c.net;else{m.sal+=c.net;m.otpay+=num(r.overtime);if(hasH(r.ot_hours))m.hrs=(m.hrs||0)+num(r.ot_hours)}});
   return Object.values(by).sort((a,b)=>a.m<b.m?-1:1)}
 /* ---------- 期間スライサー ----------
-   range: '12'（直近12か月）| 'all' | '2026'（年）| 'custom'（つまみで動かした）
+   range: '12'（直近12か月）| 'all' | '2025'（年度：2025年4月〜2026年3月）| 'custom'（つまみで動かした）
    rFrom〜rTo: 表示する月の範囲（両端を含む）。AX: 最初の明細から最後の明細までの連続した月 */
 const addM=(m,k)=>{const [y,mo]=m.split('-').map(Number);const t=y*12+mo-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
 const axisOf=ms=>{const out=[];if(!ms.length)return out;let m=ms[0].m;const last=ms[ms.length-1].m;while(m<=last&&out.length<1200){out.push(m);m=addM(m,1)}return out};
@@ -120,14 +120,14 @@ function applyRange(){
   const f=AX[0],l=AX[AX.length-1];
   if(range==='all'){rFrom=f;rTo=l}
   else if(range==='12'){rTo=l;rFrom=clampM(addM(l,-11),f,l)}
-  else if(/^\d{4}$/.test(range)){rFrom=clampM(range+'-01',f,l);rTo=clampM(range+'-12',f,l)}
+  else if(/^\d{4}$/.test(range)){const y=Number(range);rFrom=clampM(y+'-04',f,l);rTo=clampM((y+1)+'-03',f,l)}
   else{rFrom=clampM(rFrom||f,f,l);rTo=clampM(rTo||l,f,l);if(rFrom>rTo)[rFrom,rTo]=[rTo,rFrom]}
 }
 const inRange=ms=>rFrom?ms.filter(x=>x.m>=rFrom&&x.m<=rTo):ms;
 const presetOf=()=>{if(!AX.length)return '12';const f=AX[0],l=AX[AX.length-1];
   if(rFrom===f&&rTo===l)return 'all';
   if(rTo===l&&rFrom===clampM(addM(l,-11),f,l))return '12';
-  const y=rFrom.slice(0,4);if(rTo.slice(0,4)===y&&rFrom===clampM(y+'-01',f,l)&&rTo===clampM(y+'-12',f,l))return y;
+  const y=fyOf(rFrom);if(fyOf(rTo)===y&&rFrom===clampM(y+'-04',f,l)&&rTo===clampM((y+1)+'-03',f,l))return String(y);
   return 'custom'};
 function slicer(ms){
   const box=$('slicer'),n=AX.length;box.hidden=n<2;if(n<2)return;
@@ -155,7 +155,7 @@ function onSlide(e){
 /* ---------- render ---------- */
 function render(){
   const ms=months();AX=axisOf(ms);
-  const yrs=[...new Set(ms.map(x=>x.m.slice(0,4)))].reverse();
+  const yrs=[...new Set(ms.map(x=>String(fyOf(x.m))))].reverse();  /* 年度 */
   if(/^\d{4}$/.test(range)&&!yrs.includes(range))range='12';
   applyRange();
   const vis=inRange(ms);
@@ -168,7 +168,7 @@ function render(){
   const fc=$('f-company');if(!editId&&!fc.value&&!fc.dataset.touched&&rows.length)fc.value=compF||cs[0]||'';
   /* 社宅の会社負担額は毎月ほぼ同じなので、同じ企業の直近の給与から引き継ぐ */
   const fb=$('f-housing_benefit');if(!editId&&!fb.value&&!fb.dataset.touched&&rows.length){const prev=rows.filter(r=>r.kind!=='bonus'&&compOf(r)===fc.value.trim()).sort((a,b)=>a.month<b.month?1:-1)[0];const v=prev?num(prev.housing_benefit):0;if(v){fb.value=v.toLocaleString('ja-JP');live()}}
-  $('range').innerHTML=[['12','直近12か月'],['all','全期間'],...yrs.map(y=>[y,y+'年'])].map(([v,l])=>`<button type="button" data-r="${esc(v)}" aria-pressed="${v===range}">${esc(l)}</button>`).join('');
+  $('range').innerHTML=[['12','直近12か月'],['all','全期間'],...yrs.map(y=>[y,y+'年度'])].map(([v,l])=>`<button type="button" data-r="${esc(v)}" aria-pressed="${v===range}">${esc(l)}</button>`).join('');
   slicer(ms);
   /* 社宅の会社負担があれば「実質手取り」＝手取り＋会社負担で数える */
   const hasBen=ms.some(x=>x.ben>0),NL=hasBen?'実質手取り':'手取り',sr=x=>x.sal+x.ben;
