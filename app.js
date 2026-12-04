@@ -28,7 +28,7 @@ const sample=(()=>{const out=[];const ot=[42000,38000,25000,51000,33000,28000,46
   return out})();
 
 /* mode: loading | local | auth | cloud */
-let rows=[],mode='loading',range='12',rFrom=null,rTo=null,AX=[],sel=null,editId=null,delArm=null,sb=null,user=null,compF='';
+let histN=12,rows=[],mode='loading',range='12',rFrom=null,rTo=null,AX=[],sel=null,editId=null,delArm=null,sb=null,user=null,compF='';
 const allRows=()=>rows.length?rows:(mode==='local'||mode==='cloud'?sample:[]);
 const view=()=>{const a=allRows();return compF?a.filter(r=>compOf(r)===compF):a};
 /* companies, most recently paid first */
@@ -270,9 +270,17 @@ function detail(x){const d=$('det');
 function hist(){
   const list=[...view()].filter(r=>validMonth(r.month)).sort((a,b)=>a.month<b.month?1:a.month>b.month?-1:a.kind<b.kind?1:-1);
   if(!list.length){$('hist').innerHTML='<tr><td colspan="5" class="note">まだ明細がありません。</td></tr>';return}
+  /* 新しい順に histN か月分だけ表示（同じ月の給与と賞与はまとめて1か月と数える） */
+  const allM=[...new Set(list.map(r=>r.month))],shownM=new Set(allM.slice(0,histN)),shown=list.filter(r=>shownM.has(r.month)),rest=list.length-shown.length;
+  const more=$('histMore');more.hidden=!rest;
+  if(rest){const restM=allM.length-shownM.size;$('histMoreBtn').textContent=`さらに${Math.min(12,restM)}か月分を表示`;$('histAllBtn').hidden=restM<=12;$('histMoreNote').textContent=`ほかに${restM}か月分（${rest}件）あります`}
+  $('histLessBtn').hidden=histN<=12;
   const s=isSample();
-  $('hist').innerHTML=list.map(r=>{const c=calc(r);return`<tr><td><span class="num">${esc(mLabel(r.month))}</span>${r.kind==='bonus'?'<span class="tag">賞与</span>':''}${compOf(r)?`<div class="co">${esc(compOf(r))}</div>`:''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b>${c.ben?`<div class="co">実質 ${yen(c.real)}</div>`:''}</td><td class="ops">${s?'<span class="note">サンプル</span>':`<button type="button" class="sm" data-ed="${esc(r.id)}">編集</button> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
+  $('hist').innerHTML=shown.map(r=>{const c=calc(r);return`<tr><td><span class="num">${esc(mLabel(r.month))}</span>${r.kind==='bonus'?'<span class="tag">賞与</span>':''}${compOf(r)?`<div class="co">${esc(compOf(r))}</div>`:''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b>${c.ben?`<div class="co">実質 ${yen(c.real)}</div>`:''}</td><td class="ops">${s?'<span class="note">サンプル</span>':`<button type="button" class="sm" data-ed="${esc(r.id)}">編集</button> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
 }
+$('histMoreBtn').onclick=()=>{histN+=12;hist()};
+$('histAllBtn').onclick=()=>{histN=Infinity;hist()};
+$('histLessBtn').onclick=()=>{histN=12;hist();$('hist').closest('.tbl').scrollIntoView({behavior:'smooth',block:'start'})};
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ed){const r=rows.find(x=>String(x.id)===b.dataset.ed);if(r)fillForm(r)}
   if(b.dataset.del){const id=b.dataset.del;if(delArm!==id){delArm=id;hist();return}delArm=null;b.disabled=true;

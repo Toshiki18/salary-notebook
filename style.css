@@ -139,6 +139,9 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 .io label.btn{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:4px;cursor:pointer;color:var(--ink);font-size:16px}
 .io input{position:absolute;width:1px;height:1px;opacity:0}
 h2.sp{margin-top:34px}
+.hsub{margin:-8px 0 8px}
+.hmore{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
+.hmore:empty{display:none}
 h2.sp+.note{margin:-8px 0 10px}
 #years tr.fy{cursor:pointer}
 #years tr.fy:hover td{background:var(--panel)}
