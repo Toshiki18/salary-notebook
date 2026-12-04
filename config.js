@@ -3,6 +3,6 @@
 // service_role / secret キーは絶対に入れないでください。
 // 両方とも空のままだと、データはこのブラウザ内（localStorage）に保存されます。
 window.SALARY_CONFIG = {
-  supabaseUrl: "",
-  supabaseKey: ""
+  supabaseUrl: "https://ieieccurfklgdumegqwn.supabase.co",
+  supabaseKey: "sb_publishable_G4qJYYmAfWFnvXgEuhvdew_d-koM2Yx"
 };
