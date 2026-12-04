@@ -7,7 +7,7 @@
 <title>給与ノート</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261204-6">
+<link rel="stylesheet" href="style.css?v=20261204-7">
 </head>
 <body>
 
@@ -119,14 +119,15 @@
       <label class="btn" for="impFile">CSVを読み込む<input type="file" id="impFile" accept=".csv,text/csv"></label>
     </div>
     <p class="note" id="ioMsg">書き出したCSVはExcelやGoogleスプレッドシートでそのまま開けます。同じ形式のCSVを読み込めば一括登録もできます。</p>
-    <h2 class="sp">年別まとめ</h2>
-    <div class="tbl"><table class="list"><thead><tr><th>年</th><th>総支給</th><th>控除</th><th>手取り</th><th id="yrReal" hidden>実質手取り</th><th>うち賞与</th></tr></thead><tbody id="years"></tbody></table></div>
+    <h2 class="sp">年度別まとめ</h2>
+    <p class="note">4月〜翌年3月で集計しています。行を押すと、その年度がグラフに表示されます。</p>
+    <div class="tbl"><table class="list"><thead><tr><th>年度</th><th>総支給</th><th>控除</th><th>手取り</th><th id="yrReal" hidden>実質手取り</th><th>うち賞与</th></tr></thead><tbody id="years"></tbody></table></div>
   </div>
 </div></section>
 </main>
 
-<script src="config.js?v=20261204-6"></script>
+<script src="config.js?v=20261204-7"></script>
 <script src="lib/supabase-2.119.2.js"></script>
-<script src="app.js?v=20261204-6"></script>
+<script src="app.js?v=20261204-7"></script>
 </body>
 </html>

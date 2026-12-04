@@ -277,9 +277,16 @@ $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');
   if(b.dataset.ed){const r=rows.find(x=>String(x.id)===b.dataset.ed);if(r)fillForm(r)}
   if(b.dataset.del){const id=b.dataset.del;if(delArm!==id){delArm=id;hist();return}delArm=null;b.disabled=true;
     try{await store.remove(id);$('msg').textContent='削除しました。';if(editId===id)clearForm();await reload()}catch(err){$('msg').textContent='削除できませんでした：'+errText(err);hist()}}});
-function years(ms){const by={};ms.forEach(x=>{const y=x.m.slice(0,4);const o=by[y]||(by[y]={pay:0,ded:0,net:0,real:0,bon:0});o.pay+=x.pay;o.ded+=x.ded;o.net+=x.net;o.real+=x.real;o.bon+=x.bon});
-  const ys=Object.keys(by).sort().reverse(),hb=ms.some(x=>x.ben>0);
-  $('years').innerHTML=ys.length?ys.map(y=>{const o=by[y];return`<tr><td class="num">${esc(y)}年</td><td class="num">${yen(o.pay)}</td><td class="num">${yen(o.ded)}</td><td class="num">${hb?yen(o.net):`<b>${yen(o.net)}</b>`}</td>${hb?`<td class="num"><b>${yen(o.real)}</b></td>`:''}<td class="num">${yen(o.bon)}</td></tr>`}).join(''):'<tr><td colspan="6" class="note">—</td></tr>'}
+/* 年度（4月始まり・翌年3月終わり）で集計。2025年4月〜2026年3月 → 2025年度 */
+const fyOf=m=>{const y=Number(m.slice(0,4)),mo=Number(m.slice(5));return mo>=4?y:y-1};
+function years(ms){const by={};ms.forEach(x=>{const y=fyOf(x.m);const o=by[y]||(by[y]={pay:0,ded:0,net:0,real:0,bon:0,n:0});o.pay+=x.pay;o.ded+=x.ded;o.net+=x.net;o.real+=x.real;o.bon+=x.bon;o.n++});
+  const ys=Object.keys(by).map(Number).sort((a,b)=>b-a),hb=ms.some(x=>x.ben>0);
+  $('years').innerHTML=ys.length?ys.map(y=>{const o=by[y],on=rFrom===clampM(y+'-04',AX[0],AX[AX.length-1])&&rTo===clampM((y+1)+'-03',AX[0],AX[AX.length-1]);
+    return`<tr class="fy${on?' on':''}" data-fy="${y}" tabindex="0" title="クリックでこの年度をグラフに表示"><td class="num">${y}年度<div class="co">${y}年4月〜${y+1}年3月${o.n<12?`（${o.n}か月分）`:''}</div></td><td class="num">${yen(o.pay)}</td><td class="num">${yen(o.ded)}</td><td class="num">${hb?yen(o.net):`<b>${yen(o.net)}</b>`}</td>${hb?`<td class="num"><b>${yen(o.real)}</b></td>`:''}<td class="num">${yen(o.bon)}</td></tr>`}).join(''):'<tr><td colspan="6" class="note">—</td></tr>'}
+/* 年度の行を押すと、スライサーをその年度に合わせる */
+const pickFy=tr=>{if(!tr||!AX.length)return;const y=Number(tr.dataset.fy),f=AX[0],l=AX[AX.length-1];rFrom=clampM(y+'-04',f,l);rTo=clampM((y+1)+'-03',f,l);range=presetOf();render();$('fig').scrollIntoView({behavior:'smooth',block:'center'})};
+$('years').addEventListener('click',e=>pickFy(e.target.closest('tr.fy')));
+$('years').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickFy(e.target.closest('tr.fy'))}});
 $('compSel').addEventListener('change',e=>{compF=e.target.value;sel=null;delArm=null;if(!editId)$('f-company').value=compF||companies()[0]||'';render()});
 $('range').addEventListener('click',e=>{const b=e.target.closest('button');if(b){range=b.dataset.r;render()}});
 
