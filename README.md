@@ -1,27 +1,80 @@
 # 給与ノート
 
-毎月の給与明細を入力して保存し、給与・手取り・控除・残業時間の推移をグラフで見るためのツールです。HTMLファイル1つだけで動き、ビルドも外部サーバーも必要ありません。
+毎月の給与明細を入力して、給与・手取り・控除・残業時間の推移をグラフで見るWebアプリです。データは Supabase（無料プラン）に保存されます。ログインすれば、スマホでもPCでも同じ明細が見られます。
+
+- 画面：GitHub Pages（無料）
+- データベース・ログイン：Supabase（無料プラン）
+- ビルド不要：HTML・CSS・JavaScriptのファイルだけで動きます
 
 ## できること
 
-- 給与明細の入力：支給（基本給・残業手当・各種手当・通勤手当など）、控除（健康保険・厚生年金・雇用保険・所得税・住民税など）、残業時間。給与と賞与を分けて登録できます
-- 月ごとの棒グラフ：手取り・賞与・控除を積み上げて表示します。期間は直近12か月・全期間・年別から選べます
-- 残業時間の推移：月45時間の線と平均の線を表示します。残業1時間あたりの手当も計算します
-- 年別のまとめ表
-- CSVの書き出しと読み込み：Excelやスプレッドシートでそのまま開けます
+- 給与明細の入力：支給、控除、残業時間。給与と賞与は分けて登録します
+- 月別の積み上げグラフ：手取り・賞与・控除。期間は直近12か月・全期間・年別から選べます
+- 残業時間の推移：月45時間の線と平均の線を表示し、残業1時間あたりの手当を計算します
+- 年別まとめ、CSVの書き出しと読み込み（Excelでそのまま開けます）
+- メールアドレスとパスワードでログイン。行ごとのアクセス制御（RLS）により、本人のデータしか読み書きできません
+
+## セットアップ（初回だけ・約10分）
+
+### 1. Supabase のプロジェクトを作る
+
+1. https://supabase.com にサインアップし、**New project** を押します。リージョンは `Northeast Asia (Tokyo)` がおすすめです
+2. 左メニューの **SQL Editor** を開きます。[`supabase/schema.sql`](supabase/schema.sql) の中身をすべて貼り付けて **Run** します
+3. **Authentication → URL Configuration** で、次の2つを設定します
+   - Site URL：`https://toshiki18.github.io/salary-notebook/`
+   - Redirect URLs：上と同じURLを追加します
+4. **Project Settings → API**（または **API Keys**）を開き、次の2つを控えます
+   - Project URL（`https://xxxx.supabase.co`）
+   - `anon` `public` キー、または Publishable key（`sb_publishable_...`）
+
+> `service_role` / `secret` キーは絶対に使わないでください。anon / publishable キーは公開しても安全なキーです。
+
+### 2. `config.js` に接続先を書く
+
+```js
+window.SALARY_CONFIG = {
+  supabaseUrl: "https://xxxx.supabase.co",
+  supabaseKey: "eyJhbGciOi...（anon キー）"
+};
+```
+
+GitHub上で `config.js` を開き、鉛筆アイコンから直接編集してコミットすれば完了です。
+
+### 3. GitHub Pages を有効にする
+
+リポジトリの **Settings → Pages** で、Branch に `main` と `/ (root)` を選んで **Save** します。1〜2分後に https://toshiki18.github.io/salary-notebook/ で開けます。
+
+### 4. アカウントを作る
+
+アプリを開いて、メールアドレスとパスワードで **新規登録** します。確認メールのリンクを開いてからログインしてください。
+
+自分以外に登録させたくない場合は、自分の登録が終わったあと、Supabase の **Authentication → Sign In / Providers** で「Allow new users to sign up」をオフにします。
+
+## スマホのホーム画面に置く
+
+- iPhone：Safariで開き、共有ボタンから「ホーム画面に追加」を選びます
+- Android：Chromeのメニューから「ホーム画面に追加」を選びます
 
 ## データの保存先
 
-| 動かす場所 | 保存先 |
+| `config.js` | 保存先 |
 |---|---|
-| Claude のアーティファクト | アーティファクトのデータベース。本人だけが見られる領域に入ります |
-| GitHub Pages やローカルで開いた場合 | ブラウザ内（localStorage）。バックアップには「CSVで書き出し」を使ってください |
+| 設定済み | Supabase（ログインが必要） |
+| 空のまま | このブラウザの localStorage |
 
-## GitHub Pages で公開する手順
+ブラウザ内に保存していた明細がある状態でログインすると、「クラウドへ移す」ボタンが出ます。
 
-1. このフォルダの中身をリポジトリへ push します
-2. リポジトリの Settings → Pages を開き、Branch に `main` と `/ (root)` を選びます
-3. 表示された URL を開きます
+## ファイル構成
+
+```
+index.html             画面
+style.css              見た目
+app.js                 動作（入力・グラフ・CSV・ログイン）
+config.js              Supabase の接続先
+lib/supabase-2.119.2.js  Supabase クライアント（固定版を同梱）
+supabase/schema.sql    テーブル・RLS・集計ビュー
+sample/sample.csv      CSV の例
+```
 
 ## CSV の形式
 
@@ -30,5 +83,3 @@
 - 年月は `2026-11` の形式です（`2026/11` でも読み込めます）
 - 種別は「給与」か「賞与」です
 - 総支給・控除計・手取りは読み込み時に再計算されます
-
-`sample/sample.csv` に入力例があります。
