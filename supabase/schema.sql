@@ -1,11 +1,13 @@
 -- 給与ノート: Supabase の SQL Editor に貼り付けて 1 回実行してください。
 -- 何度実行しても壊れないように書いてあります。
+-- 以前のバージョンで作った表には、supabase/migrations/002_company.sql も実行してください。
 
 create table if not exists public.payslips (
   id           uuid primary key default gen_random_uuid(),
   user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   month        text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),   -- 例: 2026-11
   kind         text not null default 'salary' check (kind in ('salary', 'bonus')),
+  company      text not null default '' constraint payslips_company_len check (char_length(company) <= 60),  -- 企業名
   ot_hours     numeric(6,2) check (ot_hours >= 0),                       -- 残業時間（未入力は null）
   -- 支給
   base         integer not null default 0,
@@ -24,7 +26,7 @@ create table if not exists public.payslips (
   memo         text not null default '' check (char_length(memo) <= 120),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  unique (user_id, month, kind)
+  constraint payslips_user_id_month_kind_company_key unique (user_id, month, kind, company)
 );
 
 -- 本人の行だけ読み書きできるようにする（Row Level Security）
@@ -61,17 +63,19 @@ create trigger payslips_touch before update on public.payslips
   for each row execute function public.payslips_touch();
 
 -- 月ごとの集計ビュー（Supabase の Table Editor や SQL で見る用）
-create or replace view public.payslips_monthly with (security_invoker = true) as
+drop view if exists public.payslips_monthly;
+create view public.payslips_monthly with (security_invoker = true) as
 select
   user_id,
   month,
+  company,
   sum(base + overtime + allowance + commute + other_pay) as gross,
   sum(health + care + pension + employment + income_tax + resident_tax + other_ded) as deductions,
   sum(base + overtime + allowance + commute + other_pay
       - (health + care + pension + employment + income_tax + resident_tax + other_ded)) as net,
   sum(ot_hours) filter (where kind = 'salary') as ot_hours
 from public.payslips
-group by user_id, month;
+group by user_id, month, company;
 
 revoke all on public.payslips_monthly from anon;
 grant select on public.payslips_monthly to authenticated;

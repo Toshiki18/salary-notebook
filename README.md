@@ -8,7 +8,8 @@
 
 ## できること
 
-- 給与明細の入力：支給、控除、残業時間。給与と賞与は分けて登録します
+- 給与明細の入力：企業名、支給、控除、残業時間。給与と賞与は分けて登録します
+- 企業名での絞り込み：企業が2社以上あると、グラフの上に企業の選択欄が出ます。転職した場合も会社ごとに推移を見られます
 - 月別の積み上げグラフ：手取り・賞与・控除。期間は直近12か月・全期間・年別から選べます
 - 残業時間の推移：月45時間の線と平均の線を表示し、残業1時間あたりの手当を計算します
 - 年別まとめ、CSVの書き出しと読み込み（Excelでそのまま開けます）
@@ -20,21 +21,22 @@
 
 1. https://supabase.com にサインアップし、**New project** を押します。リージョンは `Northeast Asia (Tokyo)` がおすすめです
 2. 左メニューの **SQL Editor** を開きます。[`supabase/schema.sql`](supabase/schema.sql) の中身をすべて貼り付けて **Run** します
+   - 以前のバージョンで表を作った場合は、[`supabase/migrations/002_company.sql`](supabase/migrations/002_company.sql) も実行してください（企業名の列が追加されます）
 3. **Authentication → URL Configuration** で、次の2つを設定します
    - Site URL：`https://toshiki18.github.io/salary-notebook/`
    - Redirect URLs：上と同じURLを追加します
-4. **Project Settings → API**（または **API Keys**）を開き、次の2つを控えます
-   - Project URL（`https://xxxx.supabase.co`）
-   - `anon` `public` キー、または Publishable key（`sb_publishable_...`）
+4. 画面上部の **Connect** ボタンを押すと、次の2つが表示されます
+   - Project URL（`https://xxxx.supabase.co`）。アドレスバーの `dashboard/project/` の次にある英字を `https://<英字>.supabase.co` の形にしても同じです
+   - Publishable key（`sb_publishable_...`）。**Project Settings → API Keys** にもあります。古い `anon` キーは2026年末に廃止予定です
 
-> `service_role` / `secret` キーは絶対に使わないでください。anon / publishable キーは公開しても安全なキーです。
+> `secret` / `service_role` キーは絶対に使わないでください。Publishable キーは公開しても安全なキーです。
 
 ### 2. `config.js` に接続先を書く
 
 ```js
 window.SALARY_CONFIG = {
   supabaseUrl: "https://xxxx.supabase.co",
-  supabaseKey: "eyJhbGciOi...（anon キー）"
+  supabaseKey: "sb_publishable_..."
 };
 ```
 
@@ -73,12 +75,13 @@ app.js                 動作（入力・グラフ・CSV・ログイン）
 config.js              Supabase の接続先
 lib/supabase-2.119.2.js  Supabase クライアント（固定版を同梱）
 supabase/schema.sql    テーブル・RLS・集計ビュー
+supabase/migrations/   既存の表を新しい形にする追加SQL
 sample/sample.csv      CSV の例
 ```
 
 ## CSV の形式
 
-1行目は見出しです：`年月,種別,残業時間,基本給,残業手当,各種手当,通勤手当,その他支給,健康保険,介護保険,厚生年金,雇用保険,所得税,住民税,その他控除,総支給,控除計,手取り,メモ`
+1行目は見出しです：`年月,種別,企業名,残業時間,基本給,残業手当,各種手当,通勤手当,その他支給,健康保険,介護保険,厚生年金,雇用保険,所得税,住民税,その他控除,総支給,控除計,手取り,メモ`
 
 - 年月は `2026-11` の形式です（`2026/11` でも読み込めます）
 - 種別は「給与」か「賞与」です

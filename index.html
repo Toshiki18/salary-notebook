@@ -53,7 +53,10 @@
         <span style="--c:var(--y)">賞与の手取り</span>
         <span style="--c:var(--con)">控除（税・社会保険）</span>
       </div>
-      <div class="seg" id="range" role="group" aria-label="表示期間"></div>
+      <div class="ctrls">
+        <label for="compSel" class="compsel" id="compWrap" hidden><span class="sr">表示する企業</span><select id="compSel"></select></label>
+        <div class="seg" id="range" role="group" aria-label="表示期間"></div>
+      </div>
     </div>
     <div class="fig" id="fig"><svg id="chart" role="img" aria-label="月別の給与推移"></svg></div>
     <p class="note">棒の高さ＝総支給額。棒をタップすると右に内訳が出ます。</p>
@@ -79,6 +82,8 @@
       <label for="f-month">支給年月<input type="month" id="f-month" required></label>
       <label for="f-kind">種別<select id="f-kind"><option value="salary">給与</option><option value="bonus">賞与</option></select></label>
     </div>
+    <label for="f-company" class="company">企業名<input id="f-company" list="companyList" maxlength="60" placeholder="例：株式会社〇〇" autocomplete="organization"></label>
+    <datalist id="companyList"></datalist>
     <fieldset><legend>勤怠</legend><div class="fields"><label for="f-ot_hours">残業時間（時間）<input class="hrs" id="f-ot_hours" inputmode="decimal" placeholder="例：18.5"></label></div></fieldset>
     <fieldset><legend>支給</legend><div class="fields" id="payF"></div></fieldset>
     <fieldset><legend>控除</legend><div class="fields" id="dedF"></div></fieldset>

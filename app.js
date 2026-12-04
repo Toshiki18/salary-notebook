@@ -15,19 +15,23 @@ const mLabel=m=>{const [y,mo]=m.split('-');return y+'年'+Number(mo)+'月'};
 const calc=r=>{const pay=PAY.reduce((s,[k])=>s+num(r[k]),0),ded=DED.reduce((s,[k])=>s+num(r[k]),0);return{pay,ded,net:pay-ded}};
 const validMonth=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(String(m));
 const hfmt=h=>(Math.round(h*10)/10).toLocaleString('ja-JP')+'時間';
-const keyOf=r=>r.month+'_'+r.kind;
+const compOf=r=>String(r.company||'').trim();
+const keyOf=r=>r.month+'_'+r.kind+'_'+compOf(r);
 
 /* ---------- sample data (shown only while empty) ---------- */
 const sample=(()=>{const out=[];const ot=[42000,38000,25000,51000,33000,28000,46000,30000,22000,39000,44000,36000];
   for(let i=0;i<12;i++){const d=new Date(2025,11+i,1);const m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     const base=i>=4?312000:300000,pay=base+ot[i]+15000+12000;
-    out.push({id:m+'_salary',month:m,kind:'salary',ot_hours:Math.round(ot[i]/2350*2)/2,base,overtime:ot[i],allowance:15000,commute:12000,other_pay:0,health:Math.round(pay*.05),care:0,pension:Math.round(pay*.0915),employment:Math.round(pay*.0055),income_tax:Math.round(pay*.026),resident_tax:i>=6?19800:18500,other_ded:0,memo:i===4?'昇給':''});}
-  [['2025-12',620000],['2026-06',650000]].forEach(([m,b])=>out.push({id:m+'_bonus',month:m,kind:'bonus',ot_hours:null,base:b,overtime:0,allowance:0,commute:0,other_pay:0,health:Math.round(b*.05),care:0,pension:Math.round(b*.0915),employment:Math.round(b*.0055),income_tax:Math.round(b*.08),resident_tax:0,other_ded:0,memo:'賞与'}));
+    out.push({id:m+'_salary',month:m,kind:'salary',company:'サンプル株式会社',ot_hours:Math.round(ot[i]/2350*2)/2,base,overtime:ot[i],allowance:15000,commute:12000,other_pay:0,health:Math.round(pay*.05),care:0,pension:Math.round(pay*.0915),employment:Math.round(pay*.0055),income_tax:Math.round(pay*.026),resident_tax:i>=6?19800:18500,other_ded:0,memo:i===4?'昇給':''});}
+  [['2025-12',620000],['2026-06',650000]].forEach(([m,b])=>out.push({id:m+'_bonus',month:m,kind:'bonus',company:'サンプル株式会社',ot_hours:null,base:b,overtime:0,allowance:0,commute:0,other_pay:0,health:Math.round(b*.05),care:0,pension:Math.round(b*.0915),employment:Math.round(b*.0055),income_tax:Math.round(b*.08),resident_tax:0,other_ded:0,memo:'賞与'}));
   return out})();
 
 /* mode: loading | local | auth | cloud */
-let rows=[],mode='loading',range='12',sel=null,editId=null,delArm=null,sb=null,user=null;
-const view=()=>rows.length?rows:(mode==='local'||mode==='cloud'?sample:[]);
+let rows=[],mode='loading',range='12',sel=null,editId=null,delArm=null,sb=null,user=null,compF='';
+const allRows=()=>rows.length?rows:(mode==='local'||mode==='cloud'?sample:[]);
+const view=()=>{const a=allRows();return compF?a.filter(r=>compOf(r)===compF):a};
+/* companies, most recently paid first */
+const companies=()=>{const last={};allRows().forEach(r=>{const c=compOf(r);if(c&&(!last[c]||r.month>last[c]))last[c]=r.month});return Object.keys(last).sort((a,b)=>last[a]<last[b]?1:-1)};
 const isSample=()=>!rows.length&&(mode==='local'||mode==='cloud');
 const setStatus=t=>{$('status').textContent=t};
 
@@ -35,7 +39,7 @@ const setStatus=t=>{$('status').textContent=t};
 const LS='salary-notebook-v1';
 const loadLocal=()=>{try{const a=JSON.parse(localStorage.getItem(LS)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
 const saveLocal=list=>{try{localStorage.setItem(LS,JSON.stringify(list))}catch(e){throw new Error('このブラウザに保存できませんでした')}};
-const clean=r=>{const o={month:r.month,kind:r.kind==='bonus'?'bonus':'salary',ot_hours:hasH(r.ot_hours)?Math.max(0,num(r.ot_hours)):null,memo:String(r.memo||'').slice(0,120)};KEYS.forEach(k=>o[k]=Math.round(num(r[k])));return o};
+const clean=r=>{const o={month:r.month,kind:r.kind==='bonus'?'bonus':'salary',company:compOf(r).slice(0,60),ot_hours:hasH(r.ot_hours)?Math.max(0,num(r.ot_hours)):null,memo:String(r.memo||'').slice(0,120)};KEYS.forEach(k=>o[k]=Math.round(num(r[k])));return o};
 
 const store={
   async list(){
@@ -47,7 +51,7 @@ const store={
     if(mode==='cloud'){
       const old=oldId&&rows.find(x=>x.id===oldId);
       if(old&&keyOf(old)!==keyOf(body)){const {error}=await sb.from('payslips').delete().eq('id',oldId);if(error)throw error}
-      const {error}=await sb.from('payslips').upsert({...body,user_id:user.id},{onConflict:'user_id,month,kind'});if(error)throw error;return;
+      const {error}=await sb.from('payslips').upsert({...body,user_id:user.id},{onConflict:'user_id,month,kind,company'});if(error)throw error;return;
     }
     const list=loadLocal().filter(x=>x.id!==oldId&&x.id!==keyOf(body));list.push({id:keyOf(body),...body,savedAt:new Date().toISOString()});saveLocal(list);
   },
@@ -55,7 +59,7 @@ const store={
     const bodies=items.map(clean);
     if(mode==='cloud'){
       const uniq=new Map();bodies.forEach(b=>uniq.set(keyOf(b),{...b,user_id:user.id}));
-      const {error}=await sb.from('payslips').upsert([...uniq.values()],{onConflict:'user_id,month,kind'});if(error)throw error;return;
+      const {error}=await sb.from('payslips').upsert([...uniq.values()],{onConflict:'user_id,month,kind,company'});if(error)throw error;return;
     }
     const map=new Map(loadLocal().map(x=>[x.id,x]));bodies.forEach(b=>map.set(keyOf(b),{id:keyOf(b),...b,savedAt:new Date().toISOString()}));saveLocal([...map.values()]);
   },
@@ -70,6 +74,7 @@ const errText=e=>{const m=String(e&&(e.message||e.code)||e||'エラー');
   if(/Email not confirmed/i.test(m))return '確認メールのリンクを開いてからログインしてください。';
   if(/already registered/i.test(m))return 'このメールアドレスは登録済みです。ログインしてください。';
   if(/Password should be/i.test(m))return 'パスワードは6文字以上にしてください。';
+  if(/company/i.test(m)&&/column|schema cache|constraint|conflict/i.test(m))return 'データベースに企業名の列がありません。supabase/migrations/002_company.sql を実行してください。';
   if(/relation .*payslips|payslips.*does not exist|schema cache/i.test(m))return 'データベースの表がありません。supabase/schema.sql を実行してください。';
   if(/Failed to fetch|NetworkError/i.test(m))return '通信できませんでした。電波の状況を確認してください。';
   return m};
@@ -77,18 +82,19 @@ const errText=e=>{const m=String(e&&(e.message||e.code)||e||'エラー');
 /* ---------- form ---------- */
 const field=([k,l])=>`<label for="f-${k}">${l}<input class="yen" id="f-${k}" inputmode="numeric" placeholder="0"></label>`;
 $('payF').innerHTML=PAY.map(field).join('');$('dedF').innerHTML=DED.map(field).join('');
-const readForm=()=>{const r={month:$('f-month').value,kind:$('f-kind').value,memo:$('f-memo').value.trim().slice(0,120)};KEYS.forEach(k=>r[k]=num($('f-'+k).value));const h=$('f-ot_hours').value.trim();r.ot_hours=h===''?null:Math.max(0,num(h));return r};
+const readForm=()=>{const r={month:$('f-month').value,kind:$('f-kind').value,company:$('f-company').value.trim().slice(0,60),memo:$('f-memo').value.trim().slice(0,120)};KEYS.forEach(k=>r[k]=num($('f-'+k).value));const h=$('f-ot_hours').value.trim();r.ot_hours=h===''?null:Math.max(0,num(h));return r};
 const live=()=>{const c=calc(readForm());$('sPay').textContent=yen(c.pay);$('sDed').textContent=yen(c.ded);$('sNet').textContent=yen(c.net)};
 $('form').addEventListener('input',live);
+$('f-company').addEventListener('input',e=>{e.target.dataset.touched='1'});
 document.querySelectorAll('input.yen').forEach(i=>i.addEventListener('blur',()=>{const n=num(i.value);i.value=n?n.toLocaleString('ja-JP'):''}));
-const clearForm=()=>{editId=null;$('form').reset();$('f-month').value=today();$('formTitle').textContent='給与明細を入力';$('saveBtn').textContent='保存する';delete $('saveBtn').dataset.ok;live()};
-const fillForm=r=>{editId=r.id;$('f-month').value=r.month;$('f-kind').value=r.kind;$('f-memo').value=r.memo||'';$('f-ot_hours').value=hasH(r.ot_hours)?num(r.ot_hours):'';KEYS.forEach(k=>{const n=num(r[k]);$('f-'+k).value=n?n.toLocaleString('ja-JP'):''});$('formTitle').textContent=mLabel(r.month)+(r.kind==='bonus'?'の賞与':'の給与')+'を編集';$('saveBtn').textContent='更新する';live();$('form').scrollIntoView({behavior:'smooth',block:'start'})};
+const clearForm=()=>{editId=null;$('form').reset();delete $('f-company').dataset.touched;$('f-month').value=today();$('f-company').value=compF||(rows.length?companies()[0]||'':'');$('formTitle').textContent='給与明細を入力';$('saveBtn').textContent='保存する';delete $('saveBtn').dataset.ok;live()};
+const fillForm=r=>{editId=r.id;$('f-month').value=r.month;$('f-kind').value=r.kind;$('f-company').value=compOf(r);$('f-memo').value=r.memo||'';$('f-ot_hours').value=hasH(r.ot_hours)?num(r.ot_hours):'';KEYS.forEach(k=>{const n=num(r[k]);$('f-'+k).value=n?n.toLocaleString('ja-JP'):''});$('formTitle').textContent=mLabel(r.month)+(r.kind==='bonus'?'の賞与':'の給与')+'を編集';$('saveBtn').textContent='更新する';live();$('form').scrollIntoView({behavior:'smooth',block:'start'})};
 $('resetBtn').onclick=()=>{clearForm();$('msg').textContent=''};
 $('form').addEventListener('submit',async e=>{e.preventDefault();const r=readForm();
   if(!validMonth(r.month)){$('msg').textContent='支給年月を入れてください。';return}
   const c=calc(r);if(!c.pay){$('msg').textContent='支給額を1つ以上入れてください。';return}
   const dup=rows.find(x=>keyOf(x)===keyOf(r)&&x.id!==editId);
-  if(dup&&$('saveBtn').dataset.ok!==keyOf(r)){$('saveBtn').dataset.ok=keyOf(r);$('msg').textContent=mLabel(r.month)+'の'+(r.kind==='bonus'?'賞与':'給与')+'はもう登録済みです。もう一度押すと上書きします。';return}
+  if(dup&&$('saveBtn').dataset.ok!==keyOf(r)){$('saveBtn').dataset.ok=keyOf(r);$('msg').textContent=(compOf(r)?compOf(r)+'の':'')+mLabel(r.month)+'の'+(r.kind==='bonus'?'賞与':'給与')+'はもう登録済みです。もう一度押すと上書きします。';return}
   $('saveBtn').disabled=true;$('msg').textContent='保存しています…';
   try{await store.save(r,editId);sel=r.month;clearForm();$('msg').textContent=mLabel(r.month)+'を保存しました（手取り '+yen(c.net)+'）。';await reload()}
   catch(err){$('msg').textContent='保存できませんでした：'+errText(err)}
@@ -108,6 +114,11 @@ function render(){
   if(!sel||!ms.find(x=>x.m===sel))sel=ms.length?ms[ms.length-1].m:null;
   const yrs=[...new Set(ms.map(x=>x.m.slice(0,4)))].reverse();
   if(range!=='12'&&range!=='all'&&!yrs.includes(range))range='12';
+  const cs=companies();if(compF&&!cs.includes(compF))compF='';
+  $('compWrap').hidden=cs.length<2&&!compF;
+  $('compSel').innerHTML='<option value="">すべての企業</option>'+cs.map(c=>`<option value="${esc(c)}"${c===compF?' selected':''}>${esc(c)}</option>`).join('');
+  $('companyList').innerHTML=cs.map(c=>`<option value="${esc(c)}"></option>`).join('');
+  const fc=$('f-company');if(!editId&&!fc.value&&!fc.dataset.touched&&rows.length)fc.value=compF||cs[0]||'';
   $('range').innerHTML=[['12','直近12か月'],['all','全期間'],...yrs.map(y=>[y,y+'年'])].map(([v,l])=>`<button type="button" data-r="${esc(v)}" aria-pressed="${v===range}">${esc(l)}</button>`).join('');
   const last12=ms.slice(-12),sal=last12.filter(x=>x.sal>0),latest=ms.filter(x=>x.sal>0).slice(-2);
   const pay12=last12.reduce((s,x)=>s+x.pay,0),net12=last12.reduce((s,x)=>s+x.net,0),ded12=last12.reduce((s,x)=>s+x.ded,0);
@@ -116,7 +127,7 @@ function render(){
   else{
     const d=latest.length===2?latest[1].sal-latest[0].sal:null;
     const dTxt=d===null?'':`<i class="${d>=0?'up':'dn'}">前月比 ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`;
-    $('lead').textContent=`直近${last12.length}か月の手取りは合計 ${man(net12)}円、毎月の給与の手取りは平均 ${man(avg)}円です。総支給のうち ${pay12?Math.round(ded12/pay12*100):0}% が税と社会保険で引かれています。`;
+    $('lead').textContent=(compF?compF+'では、':'')+`直近${last12.length}か月の手取りは合計 ${man(net12)}円、毎月の給与の手取りは平均 ${man(avg)}円です。総支給のうち ${pay12?Math.round(ded12/pay12*100):0}% が税と社会保険で引かれています。`;
     const lt=latest[latest.length-1];
     $('kpis').innerHTML=[[lt?yen(lt.sal):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の手取り',dTxt],[yen(pay12),'直近12か月の総支給（年収）',''],[yen(net12),'直近12か月の手取り合計',''],[yen(avg),'給与の手取り 月平均','']]
       .map(([b,s,i])=>`<div class="kpi"><b class="num">${b}</b><span>${s}</span> ${i}</div>`).join('');
@@ -188,7 +199,8 @@ function detail(x){const d=$('det');
   const sum={};x.items.forEach(r=>KEYS.forEach(k=>sum[k]=(sum[k]||0)+num(r[k])));
   const rowsH=list=>list.filter(([k])=>sum[k]).map(([k,l])=>`<tr><td>${l}</td><td class="num">${yen(sum[k])}</td></tr>`).join('');
   const memo=x.items.map(r=>r.memo).filter(Boolean).join('、');
-  d.innerHTML=`<h3>${esc(mLabel(x.m))}${x.bon?'<span class="tag">賞与あり</span>':''}</h3>
+  const cos=[...new Set(x.items.map(compOf).filter(Boolean))].join('・');
+  d.innerHTML=`<h3>${esc(mLabel(x.m))}${x.bon?'<span class="tag">賞与あり</span>':''}</h3>${cos?`<div class="co">${esc(cos)}</div>`:''}
     <div class="net num">${yen(x.net)}</div><div class="note">手取り（総支給 ${yen(x.pay)} − 控除 ${yen(x.ded)}）${x.hrs!=null?'<br>残業 '+hfmt(x.hrs):''}</div>
     <table><tr class="h"><td>支給</td><td class="num">${yen(x.pay)}</td></tr>${rowsH(PAY)}<tr class="h"><td>控除</td><td class="num">${yen(x.ded)}</td></tr>${rowsH(DED)}</table>
     ${memo?`<p class="note" style="margin:12px 0 0">メモ：${esc(memo)}</p>`:''}`;
@@ -197,7 +209,7 @@ function hist(){
   const list=[...view()].filter(r=>validMonth(r.month)).sort((a,b)=>a.month<b.month?1:a.month>b.month?-1:a.kind<b.kind?1:-1);
   if(!list.length){$('hist').innerHTML='<tr><td colspan="5" class="note">まだ明細がありません。</td></tr>';return}
   const s=isSample();
-  $('hist').innerHTML=list.map(r=>{const c=calc(r);return`<tr><td class="num">${esc(mLabel(r.month))}${r.kind==='bonus'?'<span class="tag">賞与</span>':''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b></td><td class="ops">${s?'<span class="note">サンプル</span>':`<button type="button" class="sm" data-ed="${esc(r.id)}">編集</button> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
+  $('hist').innerHTML=list.map(r=>{const c=calc(r);return`<tr><td><span class="num">${esc(mLabel(r.month))}</span>${r.kind==='bonus'?'<span class="tag">賞与</span>':''}${compOf(r)?`<div class="co">${esc(compOf(r))}</div>`:''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b></td><td class="ops">${s?'<span class="note">サンプル</span>':`<button type="button" class="sm" data-ed="${esc(r.id)}">編集</button> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
 }
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ed){const r=rows.find(x=>String(x.id)===b.dataset.ed);if(r)fillForm(r)}
@@ -206,12 +218,13 @@ $('hist').addEventListener('click',async e=>{const b=e.target.closest('button');
 function years(ms){const by={};ms.forEach(x=>{const y=x.m.slice(0,4);const o=by[y]||(by[y]={pay:0,ded:0,net:0,bon:0});o.pay+=x.pay;o.ded+=x.ded;o.net+=x.net;o.bon+=x.bon});
   const ys=Object.keys(by).sort().reverse();
   $('years').innerHTML=ys.length?ys.map(y=>{const o=by[y];return`<tr><td class="num">${esc(y)}年</td><td class="num">${yen(o.pay)}</td><td class="num">${yen(o.ded)}</td><td class="num"><b>${yen(o.net)}</b></td><td class="num">${yen(o.bon)}</td></tr>`}).join(''):'<tr><td colspan="5" class="note">—</td></tr>'}
+$('compSel').addEventListener('change',e=>{compF=e.target.value;sel=null;delArm=null;if(!editId)$('f-company').value=compF||companies()[0]||'';render()});
 $('range').addEventListener('click',e=>{const b=e.target.closest('button');if(b){range=b.dataset.r;const v=inRange(months());if(v.length&&!v.find(x=>x.m===sel))sel=v[v.length-1].m;render()}});
 
 /* ---------- CSV ---------- */
-const HEAD=['年月','種別','残業時間',...PAY.map(a=>a[1]),...DED.map(a=>a[1]),'総支給','控除計','手取り','メモ'];
+const HEAD=['年月','種別','企業名','残業時間',...PAY.map(a=>a[1]),...DED.map(a=>a[1]),'総支給','控除計','手取り','メモ'];
 const q=v=>{const s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-const toCSV=()=>'﻿'+[HEAD,...[...rows].sort((a,b)=>a.month<b.month?-1:1).map(r=>{const c=calc(r);return[r.month,r.kind==='bonus'?'賞与':'給与',hasH(r.ot_hours)?num(r.ot_hours):'',...KEYS.map(k=>num(r[k])),c.pay,c.ded,c.net,r.memo||'']})].map(a=>a.map(q).join(',')).join('\r\n');
+const toCSV=()=>'﻿'+[HEAD,...[...rows].sort((a,b)=>a.month<b.month?-1:1).map(r=>{const c=calc(r);return[r.month,r.kind==='bonus'?'賞与':'給与',compOf(r),hasH(r.ot_hours)?num(r.ot_hours):'',...KEYS.map(k=>num(r[k])),c.pay,c.ded,c.net,r.memo||'']})].map(a=>a.map(q).join(',')).join('\r\n');
 $('expBtn').onclick=()=>{if(!rows.length){$('ioMsg').textContent='書き出す明細がまだありません（サンプルは書き出されません）。';return}
   const url=URL.createObjectURL(new Blob([toCSV()],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='給与明細_'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   $('ioMsg').textContent='CSVを書き出しました。'};
@@ -226,7 +239,7 @@ function csvRows(text){const data=parseCSV(text);if(data.length<2)return{items:[
   const items=[];let bad=0;
   for(const line of data.slice(1)){let m=String(line[idx('年月')]||'').trim().replace(/[\/.年]/g,'-').replace('月','');const p=m.split('-');if(p.length>=2)m=p[0]+'-'+p[1].padStart(2,'0');
     if(!validMonth(m)){bad++;continue}
-    const r={month:m,kind:String(line[idx('種別')]||'').includes('賞')?'bonus':'salary',memo:idx('メモ')>=0?String(line[idx('メモ')]||'').slice(0,120):''};
+    const r={month:m,kind:String(line[idx('種別')]||'').includes('賞')?'bonus':'salary',company:idx('企業名')>=0?String(line[idx('企業名')]||'').trim().slice(0,60):'',memo:idx('メモ')>=0?String(line[idx('メモ')]||'').slice(0,120):''};
     [...PAY,...DED].forEach(([k,l])=>r[k]=idx(l)>=0?num(line[idx(l)]):0);
     const hc=idx('残業時間')>=0?String(line[idx('残業時間')]||'').trim():'';r.ot_hours=hc===''?null:Math.max(0,num(hc));
     if(!calc(r).pay){bad++;continue}items.push(r)}
