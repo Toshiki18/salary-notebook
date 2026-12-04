@@ -105,9 +105,9 @@ $('form').addEventListener('submit',async e=>{e.preventDefault();const r=readFor
   $('saveBtn').disabled=false});
 
 /* ---------- aggregation ---------- */
-function months(){const by={};view().forEach(r=>{if(!validMonth(r.month))return;const c=calc(r);const m=by[r.month]||(by[r.month]={m:r.month,pay:0,ded:0,net:0,ben:0,real:0,sal:0,bon:0,hrs:null,otpay:0,items:[]});
+function months(){const by={};view().forEach(r=>{if(!validMonth(r.month))return;const c=calc(r);const m=by[r.month]||(by[r.month]={m:r.month,pay:0,ded:0,net:0,ben:0,real:0,sal:0,spay:0,bon:0,hrs:null,otpay:0,items:[]});
   m.pay+=c.pay;m.ded+=c.ded;m.net+=c.net;m.ben+=c.ben;m.real+=c.real;m.items.push(r);
-  if(r.kind==='bonus')m.bon+=c.net;else{m.sal+=c.net;m.otpay+=num(r.overtime);if(hasH(r.ot_hours))m.hrs=(m.hrs||0)+num(r.ot_hours)}});
+  if(r.kind==='bonus')m.bon+=c.net;else{m.sal+=c.net;m.spay+=c.pay;m.otpay+=num(r.overtime);if(hasH(r.ot_hours))m.hrs=(m.hrs||0)+num(r.ot_hours)}});
   return Object.values(by).sort((a,b)=>a.m<b.m?-1:1)}
 /* ---------- 期間スライサー ----------
    range: '12'（直近12か月）| 'all' | '2025'（年度：2025年4月〜2026年3月）| 'custom'（つまみで動かした）
@@ -181,6 +181,8 @@ function render(){
   const sal=vis.filter(x=>x.sal>0),latest=sal.slice(-2);
   const payP=vis.reduce((s,x)=>s+x.pay,0),netP=vis.reduce((s,x)=>s+x.real,0),dedP=vis.reduce((s,x)=>s+x.ded,0),benP=vis.reduce((s,x)=>s+x.ben,0);
   const avg=sal.length?sal.reduce((s,x)=>s+sr(x),0)/sal.length:0;
+  /* 給与月の実質総支給（給与の総支給＋社宅の会社負担）の月平均。賞与は含めない */
+  const avgG=sal.length?sal.reduce((s,x)=>s+x.spay+x.ben,0)/sal.length:0,GL=hasBen?'実質総支給':'総支給';
   if(!ms.length){$('lead').textContent=mode==='auth'?'ログインすると、あなたの明細が表示されます。':mode==='loading'?'読み込み中…':'まだ明細がありません。下のフォームから最初の1か月分を入れてください。';$('kpis').innerHTML=''}
   else if(!vis.length){$('lead').textContent=(compF?compF+'の':'')+per+'の明細はありません。スライサーで期間を広げてください。';$('kpis').innerHTML=''}
   else{
@@ -189,7 +191,10 @@ function render(){
     const dTxt=d===null?'':`<i class="${d>=0?'up':'dn'}">${adj?'前月比':'前回比'} ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`;
     $('lead').textContent=(compF?compF+'の':'')+`${per}（${nMon}か月）の`+(benP?`実質総支給は ${man(payP+benP)}円、`:'')+`${NL}は合計 ${man(netP)}円、毎月の給与の${NL}は平均 ${man(avg)}円です。`+(benP?`このうち ${man(benP)}円は社宅の会社負担分です。`:'')+`総支給のうち ${payP?Math.round(dedP/payP*100):0}% が税と社会保険で引かれています。`;
     const lt=latest[latest.length-1];
-    $('kpis').innerHTML=[[lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(netP),'期間の'+NL+'合計',''],[yen(avg),'給与の'+NL+' 月平均','']]
+    $('kpis').innerHTML=[
+      /* 1段目：支給の側　2段目：手取りの側 */
+      [yen(payP),`期間の総支給（${nMon}か月）`,''],...(hasBen?[[yen(payP+benP),'期間の実質総支給','']]:[]),[yen(avgG),'給与の'+GL+' 月平均',''],
+      [lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(netP),'期間の'+NL+'合計',''],[yen(avg),'給与の'+NL+' 月平均','']]
       .map(([b,s,i])=>`<div class="kpi"><b class="num">${b}</b><span>${s}</span> ${i}</div>`).join('');
   }
   drawState.vis=vis;draw();draw2();otStats(vis);detail(ms.find(x=>x.m===sel));hist();years(ms);
