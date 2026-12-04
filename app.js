@@ -83,7 +83,7 @@ const errText=e=>{const m=String(e&&(e.message||e.code)||e||'エラー');
 
 /* ---------- form ---------- */
 const field=([k,l])=>`<label for="f-${k}">${l}<input class="yen" id="f-${k}" inputmode="numeric" placeholder="0"></label>`;
-$('payF').innerHTML=PAY.map(field).join('');$('dedF').innerHTML=DED.map(field).join('');$('benF').innerHTML=BEN.map(field).join('');
+$('payF').innerHTML=PAY.map(field).join('');$('dedF').innerHTML=DED.map(field).join('');if(!$('f-housing_benefit'))$('benF').innerHTML=BEN.map(field).join('');
 const readForm=()=>{const r={month:$('f-month').value,kind:$('f-kind').value,company:$('f-company').value.trim().slice(0,60),memo:$('f-memo').value.trim().slice(0,120)};KEYS.forEach(k=>r[k]=num($('f-'+k).value));if(r.kind==='bonus')BEN.forEach(([k])=>r[k]=0);const h=$('f-ot_hours').value.trim();r.ot_hours=h===''?null:Math.max(0,num(h));return r};
 const live=()=>{const c=calc(readForm());$('sPay').textContent=yen(c.pay);$('sDed').textContent=yen(c.ded);$('sNet').textContent=yen(c.net);$('sReal').textContent=yen(c.real);$('sRealBox').hidden=!c.ben};
 $('form').addEventListener('input',live);
