@@ -50,6 +50,7 @@
     <div class="bar">
       <div class="legend">
         <span style="--c:var(--ink)">給与の手取り</span>
+        <span class="hatch" id="legBen" hidden>社宅の会社負担</span>
         <span style="--c:var(--y)">賞与の手取り</span>
         <span style="--c:var(--con)">控除（税・社会保険）</span>
       </div>
@@ -59,7 +60,7 @@
       </div>
     </div>
     <div class="fig" id="fig"><svg id="chart" role="img" aria-label="月別の給与推移"></svg></div>
-    <p class="note">棒の高さ＝総支給額。棒をタップすると右に内訳が出ます。</p>
+    <p class="note" id="figNote">棒の高さ＝総支給額。棒をタップすると右に内訳が出ます。</p>
   </div>
   <aside class="det" id="det"></aside>
 </div></section>
@@ -87,8 +88,10 @@
     <fieldset><legend>勤怠</legend><div class="fields"><label for="f-ot_hours">残業時間（時間）<input class="hrs" id="f-ot_hours" inputmode="decimal" placeholder="例：18.5"></label></div></fieldset>
     <fieldset><legend>支給</legend><div class="fields" id="payF"></div></fieldset>
     <fieldset><legend>控除</legend><div class="fields" id="dedF"></div></fieldset>
+    <fieldset id="benSet"><legend>会社負担（明細に載らない分）</legend><div class="fields" id="benF"></div>
+      <p class="note hint">社宅の家賃のうち会社が払っている額です。手取りに足して「実質手取り」として集計します。前回の金額が自動で入ります。</p></fieldset>
     <label for="f-memo" class="memo">メモ<input id="f-memo" maxlength="120" placeholder="例：昇給、残業多め"></label>
-    <div class="sum"><div>総支給<b class="num" id="sPay">¥0</b></div><div>控除計<b class="num" id="sDed">¥0</b></div><div>手取り<b class="num" id="sNet">¥0</b></div></div>
+    <div class="sum"><div>総支給<b class="num" id="sPay">¥0</b></div><div>控除計<b class="num" id="sDed">¥0</b></div><div>手取り<b class="num" id="sNet">¥0</b></div><div id="sRealBox" class="realbox" hidden>実質手取り（＋社宅の会社負担）<b class="num" id="sReal">¥0</b></div></div>
     <div class="acts">
       <button class="pri" type="submit" id="saveBtn">保存する</button>
       <button type="button" id="resetBtn">クリア</button>
@@ -105,7 +108,7 @@
     </div>
     <p class="note" id="ioMsg">書き出したCSVはExcelやGoogleスプレッドシートでそのまま開けます。同じ形式のCSVを読み込めば一括登録もできます。</p>
     <h2 class="sp">年別まとめ</h2>
-    <div class="tbl"><table class="list"><thead><tr><th>年</th><th>総支給</th><th>控除</th><th>手取り</th><th>うち賞与</th></tr></thead><tbody id="years"></tbody></table></div>
+    <div class="tbl"><table class="list"><thead><tr><th>年</th><th>総支給</th><th>控除</th><th>手取り</th><th id="yrReal" hidden>実質手取り</th><th>うち賞与</th></tr></thead><tbody id="years"></tbody></table></div>
   </div>
 </div></section>
 </main>

@@ -1,6 +1,6 @@
 -- 給与ノート: Supabase の SQL Editor に貼り付けて 1 回実行してください。
 -- 何度実行しても壊れないように書いてあります。
--- 以前のバージョンで作った表には、supabase/migrations/002_company.sql も実行してください。
+-- 以前のバージョンで作った表には、supabase/migrations/ の中のファイルを番号順に実行してください。
 
 create table if not exists public.payslips (
   id           uuid primary key default gen_random_uuid(),
@@ -23,6 +23,8 @@ create table if not exists public.payslips (
   income_tax   integer not null default 0,
   resident_tax integer not null default 0,
   other_ded    integer not null default 0,
+  -- 会社負担（明細外）：実質手取りに足す
+  housing_benefit integer not null default 0 constraint payslips_housing_benefit_nonneg check (housing_benefit >= 0),
   memo         text not null default '' check (char_length(memo) <= 120),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
@@ -73,6 +75,10 @@ select
   sum(health + care + pension + employment + income_tax + resident_tax + other_ded) as deductions,
   sum(base + overtime + allowance + commute + other_pay
       - (health + care + pension + employment + income_tax + resident_tax + other_ded)) as net,
+  sum(housing_benefit) as housing_benefit,
+  sum(base + overtime + allowance + commute + other_pay
+      - (health + care + pension + employment + income_tax + resident_tax + other_ded)
+      + housing_benefit) as real_net,
   sum(ot_hours) filter (where kind = 'salary') as ot_hours
 from public.payslips
 group by user_id, month, company;
