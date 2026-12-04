@@ -28,7 +28,7 @@ const sample=(()=>{const out=[];const ot=[42000,38000,25000,51000,33000,28000,46
   return out})();
 
 /* mode: loading | local | auth | cloud */
-let rows=[],mode='loading',range='12',sel=null,editId=null,delArm=null,sb=null,user=null,compF='';
+let rows=[],mode='loading',range='12',rFrom=null,rTo=null,AX=[],sel=null,editId=null,delArm=null,sb=null,user=null,compF='';
 const allRows=()=>rows.length?rows:(mode==='local'||mode==='cloud'?sample:[]);
 const view=()=>{const a=allRows();return compF?a.filter(r=>compOf(r)===compF):a};
 /* companies, most recently paid first */
@@ -109,15 +109,58 @@ function months(){const by={};view().forEach(r=>{if(!validMonth(r.month))return;
   m.pay+=c.pay;m.ded+=c.ded;m.net+=c.net;m.ben+=c.ben;m.real+=c.real;m.items.push(r);
   if(r.kind==='bonus')m.bon+=c.net;else{m.sal+=c.net;m.otpay+=num(r.overtime);if(hasH(r.ot_hours))m.hrs=(m.hrs||0)+num(r.ot_hours)}});
   return Object.values(by).sort((a,b)=>a.m<b.m?-1:1)}
-const inRange=ms=>range==='all'?ms:range==='12'?ms.slice(-12):ms.filter(x=>x.m.startsWith(range));
+/* ---------- 期間スライサー ----------
+   range: '12'（直近12か月）| 'all' | '2026'（年）| 'custom'（つまみで動かした）
+   rFrom〜rTo: 表示する月の範囲（両端を含む）。AX: 最初の明細から最後の明細までの連続した月 */
+const addM=(m,k)=>{const [y,mo]=m.split('-').map(Number);const t=y*12+mo-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
+const axisOf=ms=>{const out=[];if(!ms.length)return out;let m=ms[0].m;const last=ms[ms.length-1].m;while(m<=last&&out.length<1200){out.push(m);m=addM(m,1)}return out};
+const clampM=(m,f,l)=>m<f?f:m>l?l:m;
+function applyRange(){
+  if(!AX.length){rFrom=rTo=null;return}
+  const f=AX[0],l=AX[AX.length-1];
+  if(range==='all'){rFrom=f;rTo=l}
+  else if(range==='12'){rTo=l;rFrom=clampM(addM(l,-11),f,l)}
+  else if(/^\d{4}$/.test(range)){rFrom=clampM(range+'-01',f,l);rTo=clampM(range+'-12',f,l)}
+  else{rFrom=clampM(rFrom||f,f,l);rTo=clampM(rTo||l,f,l);if(rFrom>rTo)[rFrom,rTo]=[rTo,rFrom]}
+}
+const inRange=ms=>rFrom?ms.filter(x=>x.m>=rFrom&&x.m<=rTo):ms;
+const presetOf=()=>{if(!AX.length)return '12';const f=AX[0],l=AX[AX.length-1];
+  if(rFrom===f&&rTo===l)return 'all';
+  if(rTo===l&&rFrom===clampM(addM(l,-11),f,l))return '12';
+  const y=rFrom.slice(0,4);if(rTo.slice(0,4)===y&&rFrom===clampM(y+'-01',f,l)&&rTo===clampM(y+'-12',f,l))return y;
+  return 'custom'};
+function slicer(ms){
+  const box=$('slicer'),n=AX.length;box.hidden=n<2;if(n<2)return;
+  const a=$('sFrom'),b=$('sTo'),i0=AX.indexOf(rFrom),i1=AX.indexOf(rTo);
+  a.max=b.max=String(n-1);if(document.activeElement!==a)a.value=String(i0);if(document.activeElement!==b)b.value=String(i1);
+  a.style.zIndex=i0===n-1?'3':'';  a.setAttribute('aria-valuetext',mLabel(rFrom));b.setAttribute('aria-valuetext',mLabel(rTo));
+  const cnt=i1-i0+1;$('sLabel').textContent=`${mLabel(rFrom)} 〜 ${mLabel(rTo)}（${cnt}か月）`;
+  const pct=i=>n>1?i/(n-1)*100:0;
+  $('sSel').style.left=pct(i0)+'%';$('sSel').style.width=(pct(i1)-pct(i0))+'%';
+  /* つまみの下に各月の実質手取りを小さな棒で描く（Excelのタイムラインのように） */
+  const by={};ms.forEach(x=>by[x.m]=x.real);const mx=Math.max(1,...ms.map(x=>x.real));
+  const bw=Math.max(1,Math.min(10,100/n*.6));
+  $('sBars').innerHTML=AX.map((m,i)=>by[m]?`<i style="left:${pct(i)}%;width:${bw}%;height:${Math.max(6,by[m]/mx*100)}%" class="${m>=rFrom&&m<=rTo?'on':''}"></i>`:'').join('');
+  const every=n>48?24:n>24?12:n>12?6:n>6?3:1;
+  $('sTicks').innerHTML=AX.map((m,i)=>{const mo=Number(m.slice(5));const p=pct(i),show=p>12&&p<88&&(every>=12?mo===1:(mo-1)%every===0);return show?`<span style="left:${pct(i)}%">${mo===1?esc(m.slice(0,4))+'年':mo+'月'}</span>`:''}).join('')+`<span class="e0">${esc(mLabel(AX[0]))}</span><span class="e1">${esc(mLabel(AX[n-1]))}</span>`;
+}
+function onSlide(e){
+  let a=Number($('sFrom').value),b=Number($('sTo').value);
+  /* つまみが交差したら、動かしている方をもう一方の位置で止める */
+  if(a>b){if(e.target.id==='sFrom'){a=b;$('sFrom').value=String(b)}else{b=a;$('sTo').value=String(a)}}
+  rFrom=AX[a];rTo=AX[b];range=presetOf();render();
+}
+['sFrom','sTo'].forEach(id=>$(id).addEventListener('input',onSlide));
 
 /* ---------- render ---------- */
 function render(){
-  const ms=months(),vis=inRange(ms);
-  $('banner').hidden=!isSample();
-  if(!sel||!ms.find(x=>x.m===sel))sel=ms.length?ms[ms.length-1].m:null;
+  const ms=months();AX=axisOf(ms);
   const yrs=[...new Set(ms.map(x=>x.m.slice(0,4)))].reverse();
-  if(range!=='12'&&range!=='all'&&!yrs.includes(range))range='12';
+  if(/^\d{4}$/.test(range)&&!yrs.includes(range))range='12';
+  applyRange();
+  const vis=inRange(ms);
+  $('banner').hidden=!isSample();
+  if(!sel||!vis.find(x=>x.m===sel))sel=vis.length?vis[vis.length-1].m:null;
   const cs=companies();if(compF&&!cs.includes(compF))compF='';
   $('compWrap').hidden=cs.length<2&&!compF;
   $('compSel').innerHTML='<option value="">すべての企業</option>'+cs.map(c=>`<option value="${esc(c)}"${c===compF?' selected':''}>${esc(c)}</option>`).join('');
@@ -126,6 +169,7 @@ function render(){
   /* 社宅の会社負担額は毎月ほぼ同じなので、同じ企業の直近の給与から引き継ぐ */
   const fb=$('f-housing_benefit');if(!editId&&!fb.value&&!fb.dataset.touched&&rows.length){const prev=rows.filter(r=>r.kind!=='bonus'&&compOf(r)===fc.value.trim()).sort((a,b)=>a.month<b.month?1:-1)[0];const v=prev?num(prev.housing_benefit):0;if(v){fb.value=v.toLocaleString('ja-JP');live()}}
   $('range').innerHTML=[['12','直近12か月'],['all','全期間'],...yrs.map(y=>[y,y+'年'])].map(([v,l])=>`<button type="button" data-r="${esc(v)}" aria-pressed="${v===range}">${esc(l)}</button>`).join('');
+  slicer(ms);
   /* 社宅の会社負担があれば「実質手取り」＝手取り＋会社負担で数える */
   const hasBen=ms.some(x=>x.ben>0),NL=hasBen?'実質手取り':'手取り',sr=x=>x.sal+x.ben;
   $('legBen').hidden=!vis.some(x=>x.ben>0);
@@ -232,7 +276,7 @@ function years(ms){const by={};ms.forEach(x=>{const y=x.m.slice(0,4);const o=by[
   const ys=Object.keys(by).sort().reverse(),hb=ms.some(x=>x.ben>0);
   $('years').innerHTML=ys.length?ys.map(y=>{const o=by[y];return`<tr><td class="num">${esc(y)}年</td><td class="num">${yen(o.pay)}</td><td class="num">${yen(o.ded)}</td><td class="num">${hb?yen(o.net):`<b>${yen(o.net)}</b>`}</td>${hb?`<td class="num"><b>${yen(o.real)}</b></td>`:''}<td class="num">${yen(o.bon)}</td></tr>`}).join(''):'<tr><td colspan="6" class="note">—</td></tr>'}
 $('compSel').addEventListener('change',e=>{compF=e.target.value;sel=null;delArm=null;if(!editId)$('f-company').value=compF||companies()[0]||'';render()});
-$('range').addEventListener('click',e=>{const b=e.target.closest('button');if(b){range=b.dataset.r;const v=inRange(months());if(v.length&&!v.find(x=>x.m===sel))sel=v[v.length-1].m;render()}});
+$('range').addEventListener('click',e=>{const b=e.target.closest('button');if(b){range=b.dataset.r;render()}});
 
 /* ---------- CSV ---------- */
 const HEAD=['年月','種別','企業名','残業時間',...PAY.map(a=>a[1]),...DED.map(a=>a[1]),...BEN.map(a=>a[1]),'総支給','控除計','手取り','実質手取り','メモ'];

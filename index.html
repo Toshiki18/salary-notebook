@@ -7,7 +7,7 @@
 <title>給与ノート</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261204-4">
+<link rel="stylesheet" href="style.css?v=20261204-5">
 </head>
 <body>
 
@@ -58,6 +58,18 @@
         <label for="compSel" class="compsel" id="compWrap" hidden><span class="sr">表示する企業</span><select id="compSel"></select></label>
         <div class="seg" id="range" role="group" aria-label="表示期間"></div>
       </div>
+    </div>
+    <div class="slicer" id="slicer" hidden>
+      <div class="shead"><span class="stitle">期間</span><b class="num" id="sLabel"></b></div>
+      <div class="strack">
+        <div class="sin">
+          <div class="sbars" id="sBars" aria-hidden="true"></div>
+          <div class="ssel" id="sSel" aria-hidden="true"></div>
+        </div>
+        <input type="range" class="rng" id="sFrom" min="0" max="1" step="1" value="0" aria-label="開始月">
+        <input type="range" class="rng" id="sTo" min="0" max="1" step="1" value="1" aria-label="終了月">
+      </div>
+      <div class="sticks" id="sTicks" aria-hidden="true"></div>
     </div>
     <div class="fig" id="fig"><svg id="chart" role="img" aria-label="月別の給与推移"></svg></div>
     <p class="note" id="figNote">棒の高さ＝総支給額。棒をタップすると右に内訳が出ます。</p>
@@ -113,8 +125,8 @@
 </div></section>
 </main>
 
-<script src="config.js?v=20261204-4"></script>
+<script src="config.js?v=20261204-5"></script>
 <script src="lib/supabase-2.119.2.js"></script>
-<script src="app.js?v=20261204-4"></script>
+<script src="app.js?v=20261204-5"></script>
 </body>
 </html>
