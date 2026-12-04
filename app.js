@@ -175,16 +175,21 @@ function render(){
   $('legBen').hidden=!vis.some(x=>x.ben>0);
   $('figNote').textContent=hasBen?'棒の高さ＝総支給額＋社宅の会社負担額。棒をタップすると右に内訳が出ます。':'棒の高さ＝総支給額。棒をタップすると右に内訳が出ます。';
   $('yrReal').hidden=!hasBen;
-  const last12=ms.slice(-12),sal=last12.filter(x=>x.sal>0),latest=ms.filter(x=>x.sal>0).slice(-2);
-  const pay12=last12.reduce((s,x)=>s+x.pay,0),net12=last12.reduce((s,x)=>s+x.real,0),ded12=last12.reduce((s,x)=>s+x.ded,0),ben12=last12.reduce((s,x)=>s+x.ben,0);
+  /* 上部のサマリはスライサーで選んだ期間（vis）で集計する */
+  const nMon=rFrom?AX.indexOf(rTo)-AX.indexOf(rFrom)+1:0;
+  const per=rFrom?(rFrom===rTo?mLabel(rFrom):`${mLabel(rFrom)}〜${mLabel(rTo)}`):'';
+  const sal=vis.filter(x=>x.sal>0),latest=sal.slice(-2);
+  const payP=vis.reduce((s,x)=>s+x.pay,0),netP=vis.reduce((s,x)=>s+x.real,0),dedP=vis.reduce((s,x)=>s+x.ded,0),benP=vis.reduce((s,x)=>s+x.ben,0);
   const avg=sal.length?sal.reduce((s,x)=>s+sr(x),0)/sal.length:0;
   if(!ms.length){$('lead').textContent=mode==='auth'?'ログインすると、あなたの明細が表示されます。':mode==='loading'?'読み込み中…':'まだ明細がありません。下のフォームから最初の1か月分を入れてください。';$('kpis').innerHTML=''}
+  else if(!vis.length){$('lead').textContent=(compF?compF+'の':'')+per+'の明細はありません。スライサーで期間を広げてください。';$('kpis').innerHTML=''}
   else{
+    const adj=latest.length===2&&addM(latest[0].m,1)===latest[1].m;
     const d=latest.length===2?sr(latest[1])-sr(latest[0]):null;
-    const dTxt=d===null?'':`<i class="${d>=0?'up':'dn'}">前月比 ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`;
-    $('lead').textContent=(compF?compF+'では、':'')+`直近${last12.length}か月の${NL}は合計 ${man(net12)}円、毎月の給与の${NL}は平均 ${man(avg)}円です。`+(ben12?`このうち ${man(ben12)}円は社宅の会社負担分です。`:'')+`総支給のうち ${pay12?Math.round(ded12/pay12*100):0}% が税と社会保険で引かれています。`;
+    const dTxt=d===null?'':`<i class="${d>=0?'up':'dn'}">${adj?'前月比':'前回比'} ${d>=0?'+':'−'}${yen(Math.abs(d)).slice(1)}円</i>`;
+    $('lead').textContent=(compF?compF+'の':'')+`${per}（${nMon}か月）の${NL}は合計 ${man(netP)}円、毎月の給与の${NL}は平均 ${man(avg)}円です。`+(benP?`このうち ${man(benP)}円は社宅の会社負担分です。`:'')+`総支給のうち ${payP?Math.round(dedP/payP*100):0}% が税と社会保険で引かれています。`;
     const lt=latest[latest.length-1];
-    $('kpis').innerHTML=[[lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(pay12),'直近12か月の総支給（年収）',''],[yen(net12),'直近12か月の'+NL+'合計',''],[yen(avg),'給与の'+NL+' 月平均','']]
+    $('kpis').innerHTML=[[lt?yen(sr(lt)):'—',(lt?esc(mLabel(lt.m)):'最新月')+'の'+NL,dTxt],[yen(payP),`期間の総支給（${nMon}か月）`,''],[yen(netP),'期間の'+NL+'合計',''],[yen(avg),'給与の'+NL+' 月平均','']]
       .map(([b,s,i])=>`<div class="kpi"><b class="num">${b}</b><span>${s}</span> ${i}</div>`).join('');
   }
   drawState.vis=vis;draw();draw2();otStats(vis);detail(ms.find(x=>x.m===sel));hist();years(ms);
