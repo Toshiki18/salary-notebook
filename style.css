@@ -135,6 +135,13 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 .list th:first-child,.list td:first-child{text-align:left}
 .list td{padding:8px;border-bottom:1px solid var(--rule);text-align:right}
 .list td.ops{white-space:nowrap}
+#hist tr.hrow{cursor:pointer}
+#hist tr.hrow:hover td{background:var(--panel)}
+#hist tr.hrow:focus-visible{outline:3px solid var(--y);outline-offset:-3px}
+#hist tr.hrow.editing td{background:color-mix(in srgb,var(--y) 26%,transparent)}
+.edhint{font-size:13px;color:var(--mute);margin-right:4px}
+#hist tr.hrow:hover .edhint,#hist tr.hrow.editing .edhint{color:var(--ink);text-decoration:underline}
+.dedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .tag{display:inline-block;font-size:12px;padding:1px 6px;border-radius:3px;background:var(--y);color:#121212;margin-left:6px}
 .io{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .io label.btn{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:4px;cursor:pointer;color:var(--ink);font-size:16px}

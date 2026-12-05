@@ -91,8 +91,9 @@ const kindUI=()=>{$('benSet').hidden=$('f-kind').value==='bonus';live()};
 $('f-kind').addEventListener('change',kindUI);
 ['f-company','f-housing_benefit'].forEach(id=>$(id).addEventListener('input',e=>{e.target.dataset.touched='1'}));
 document.querySelectorAll('input.yen').forEach(i=>i.addEventListener('blur',()=>{const n=num(i.value);i.value=n?n.toLocaleString('ja-JP'):''}));
-const clearForm=()=>{editId=null;$('form').reset();delete $('f-company').dataset.touched;delete $('f-housing_benefit').dataset.touched;$('f-month').value=today();$('f-company').value=compF||(rows.length?companies()[0]||'':'');$('formTitle').textContent='給与明細を入力';$('saveBtn').textContent='保存する';delete $('saveBtn').dataset.ok;kindUI()};
-const fillForm=r=>{editId=r.id;$('f-month').value=r.month;$('f-kind').value=r.kind;$('f-company').value=compOf(r);$('f-memo').value=r.memo||'';$('f-ot_hours').value=hasH(r.ot_hours)?num(r.ot_hours):'';KEYS.forEach(k=>{const n=num(r[k]);$('f-'+k).value=n?n.toLocaleString('ja-JP'):''});$('formTitle').textContent=mLabel(r.month)+(r.kind==='bonus'?'の賞与':'の給与')+'を編集';$('saveBtn').textContent='更新する';kindUI();$('form').scrollIntoView({behavior:'smooth',block:'start'})};
+const clearForm=()=>{editId=null;$('form').reset();delete $('f-company').dataset.touched;delete $('f-housing_benefit').dataset.touched;$('f-month').value=today();$('f-company').value=compF||(rows.length?companies()[0]||'':'');$('formTitle').textContent='給与明細を入力';$('saveBtn').textContent='保存する';delete $('saveBtn').dataset.ok;kindUI();markEditing()};
+function markEditing(){document.querySelectorAll('#hist tr.hrow').forEach(tr=>tr.classList.toggle('editing',editId!=null&&tr.dataset.id===String(editId)))}
+const fillForm=r=>{editId=r.id;$('f-month').value=r.month;$('f-kind').value=r.kind;$('f-company').value=compOf(r);$('f-memo').value=r.memo||'';$('f-ot_hours').value=hasH(r.ot_hours)?num(r.ot_hours):'';KEYS.forEach(k=>{const n=num(r[k]);$('f-'+k).value=n?n.toLocaleString('ja-JP'):''});$('formTitle').textContent=mLabel(r.month)+(r.kind==='bonus'?'の賞与':'の給与')+'を編集';$('saveBtn').textContent='更新する';kindUI();markEditing();$('form').scrollIntoView({behavior:'smooth',block:'start'})};
 $('resetBtn').onclick=()=>{clearForm();$('msg').textContent=''};
 $('form').addEventListener('submit',async e=>{e.preventDefault();const r=readForm();
   if(!validMonth(r.month)){$('msg').textContent='支給年月を入れてください。';return}
@@ -275,7 +276,8 @@ function detail(x){const d=$('det');
   d.innerHTML=`<h3>${esc(mLabel(x.m))}${x.bon?'<span class="tag">賞与あり</span>':''}</h3>${cos?`<div class="co">${esc(cos)}</div>`:''}
     <div class="net num">${yen(x.real)}</div><div class="note">${x.ben?`実質手取り（手取り ${yen(x.net)} ＋ 社宅の会社負担 ${yen(x.ben)}）<br>手取り＝総支給 ${yen(x.pay)} − 控除 ${yen(x.ded)}`:`手取り（総支給 ${yen(x.pay)} − 控除 ${yen(x.ded)}）`}${x.hrs!=null?'<br>残業 '+hfmt(x.hrs):''}</div>
     <table><tr class="h"><td>支給</td><td class="num">${yen(x.pay)}</td></tr>${rowsH(PAY)}<tr class="h"><td>控除</td><td class="num">${yen(x.ded)}</td></tr>${rowsH(DED)}${x.ben?`<tr class="h"><td>会社負担（明細外）</td><td class="num">${yen(x.ben)}</td></tr>${rowsH(BEN)}`:''}</table>
-    ${memo?`<p class="note" style="margin:12px 0 0">メモ：${esc(memo)}</p>`:''}`;
+    ${memo?`<p class="note" style="margin:12px 0 0">メモ：${esc(memo)}</p>`:''}
+    ${isSample()?'':`<div class="dedit">${x.items.map(r=>`<button type="button" class="sm" data-ed="${esc(r.id)}">${r.kind==='bonus'?'賞与':'給与'}${x.items.length>1&&compOf(r)?'（'+esc(compOf(r))+'）':''}を編集</button>`).join('')}</div>`}`;
 }
 function hist(){
   /* スライサーで選んだ期間の明細だけ。期間が変わったら12か月表示に戻す */
@@ -288,15 +290,18 @@ function hist(){
   const more=$('histMore');more.hidden=!rest;
   if(rest){const restM=allM.length-shownM.size;$('histMoreBtn').textContent=`さらに${Math.min(12,restM)}か月分を表示`;$('histAllBtn').hidden=restM<=12;$('histMoreNote').textContent=`ほかに${restM}か月分（${rest}件）あります`}
   $('histLessBtn').hidden=histN<=12;
-  $('histSub').textContent=per+'の明細を表示しています'+(allM.length>shownM.size?`（新しい順に${shownM.size}か月分）`:'')+'。スライサーと連動します。';
+  $('histSub').textContent=per+'の明細を表示しています'+(allM.length>shownM.size?`（新しい順に${shownM.size}か月分）`:'')+'。スライサーと連動します。'+(isSample()?'':'行を押すと編集できます。');
   const s=isSample();
-  $('hist').innerHTML=shown.map(r=>{const c=calc(r);return`<tr><td><span class="num">${esc(mLabel(r.month))}</span>${r.kind==='bonus'?'<span class="tag">賞与</span>':''}${compOf(r)?`<div class="co">${esc(compOf(r))}</div>`:''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b>${c.ben?`<div class="co">実質 ${yen(c.real)}</div>`:''}</td><td class="ops">${s?'<span class="note">サンプル</span>':`<button type="button" class="sm" data-ed="${esc(r.id)}">編集</button> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
+  $('hist').innerHTML=shown.map(r=>{const c=calc(r);return`<tr${s?'':` class="hrow${String(editId)===String(r.id)?' editing':''}" data-id="${esc(r.id)}" tabindex="0" title="クリックで編集"`}><td><span class="num">${esc(mLabel(r.month))}</span>${r.kind==='bonus'?'<span class="tag">賞与</span>':''}${compOf(r)?`<div class="co">${esc(compOf(r))}</div>`:''}</td><td class="num">${yen(c.pay)}</td><td class="num">${yen(c.ded)}</td><td class="num"><b>${yen(c.net)}</b>${c.ben?`<div class="co">実質 ${yen(c.real)}</div>`:''}</td><td class="ops">${s?'<span class="note">サンプル</span>':`<span class="edhint" aria-hidden="true">編集</span> <button type="button" class="sm" data-del="${esc(r.id)}">${delArm===r.id?'本当に削除':'削除'}</button>`}</td></tr>`}).join('');
 }
 $('histMoreBtn').onclick=()=>{histN+=12;hist()};
 $('histAllBtn').onclick=()=>{histN=Infinity;hist()};
 $('histLessBtn').onclick=()=>{histN=12;hist();$('hist').closest('.tbl').scrollIntoView({behavior:'smooth',block:'start'})};
-$('hist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ed){const r=rows.find(x=>String(x.id)===b.dataset.ed);if(r)fillForm(r)}
+const editById=id=>{const r=rows.find(x=>String(x.id)===String(id));if(r)fillForm(r)};
+$('hist').addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tr.hrow');if(tr&&e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();editById(tr.dataset.id)}});
+$('det').addEventListener('click',e=>{const b=e.target.closest('button[data-ed]');if(b)editById(b.dataset.ed)});
+$('hist').addEventListener('click',async e=>{const b=e.target.closest('button');
+  if(!b){const tr=e.target.closest('tr.hrow');if(tr)editById(tr.dataset.id);return}
   if(b.dataset.del){const id=b.dataset.del;if(delArm!==id){delArm=id;hist();return}delArm=null;b.disabled=true;
     try{await store.remove(id);$('msg').textContent='削除しました。';if(editId===id)clearForm();await reload()}catch(err){$('msg').textContent='削除できませんでした：'+errText(err);hist()}}});
 /* 年度（4月始まり・翌年3月終わり）で集計。2025年4月〜2026年3月 → 2025年度 */
