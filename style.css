@@ -10,6 +10,9 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 [hidden]{display:none!important}
+/* iPhoneのホーム画面アプリ：時計などが重なる上端と、ホームバーの下端に余白を取る */
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#121212;z-index:50}
 .band{padding:clamp(24px,3.5vw,48px) max(5vw,16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:1240px;margin:0 auto}
 h1,h2{line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}

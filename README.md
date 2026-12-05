@@ -55,10 +55,15 @@ GitHub上で `config.js` を開き、鉛筆アイコンから直接編集して�
 
 自分以外に登録させたくない場合は、自分の登録が終わったあと、Supabase の **Authentication → Sign In / Providers** で「Allow new users to sign up」をオフにします。
 
-## スマホのホーム画面に置く
+## iPhone のアプリとして使う
 
-- iPhone：Safariで開き、共有ボタンから「ホーム画面に追加」を選びます
-- Android：Chromeのメニューから「ホーム画面に追加」を選びます
+1. iPhone の **Safari** で https://toshiki18.github.io/salary-notebook/ を開きます
+2. 画面下の共有ボタン（□に↑）→「**ホーム画面に追加**」→ 右上の「追加」
+3. ホーム画面の「給与ノート」アイコンから開くと、Safari のバーなしの全画面で起動します
+
+- ホーム画面のアプリは Safari とログイン状態が別なので、最初の1回だけアプリ内でログインしてください
+- 開くたびに最新版を読み込みます。電波がないときも画面は開けますが、明細の読み込み・保存にはネット接続が必要です
+- Android は Chrome のメニューから「ホーム画面に追加」（または「アプリをインストール」）
 
 ## データの保存先
 
@@ -73,6 +78,9 @@ GitHub上で `config.js` を開き、鉛筆アイコンから直接編集して�
 
 ```
 index.html             画面
+manifest.webmanifest   ホーム画面アプリの設定
+sw.js                  オフラインでも画面を開くためのサービスワーカー
+icons/                 アプリのアイコン
 style.css              見た目
 app.js                 動作（入力・グラフ・CSV・ログイン）
 config.js              Supabase の接続先

@@ -378,6 +378,8 @@ $('authForm').addEventListener('submit',e=>{e.preventDefault();auth('in')});
 $('signupBtn').onclick=()=>auth('up');
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut()};
 
+/* ホーム画面アプリ用：オフラインでも画面を開けるようにする（データは保存しない） */
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 clearForm();render();
 if(CFG.supabaseUrl&&CFG.supabaseKey){
   if(!window.supabase){mode='local';showApp(true);setStatus('Supabaseのライブラリを読み込めませんでした');rows=loadLocal();render()}
